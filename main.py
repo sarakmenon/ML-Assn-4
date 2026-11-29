@@ -4,14 +4,13 @@ import random
 from array import array
 from pathlib import Path
 
-# load the tweets from the file
+# read one tweet record per line
 def load_tweets(filename):
     with open(filename, "r", encoding="utf-8") as file:
         tweets = file.readlines()
     return tweets
 
 
-# clean up each tweet
 def preprocess_tweet(tweet):
     # skip the tweet id and timestamp to get just the text
     parts = tweet.strip().split("|", 2)
@@ -20,8 +19,8 @@ def preprocess_tweet(tweet):
 
     text = parts[2]
 
-    # remove mentions that start with @
-    text = re.sub(r"@\S+", "", text)
+    # only remove @ at the start of a word so email addresses stay intact
+    text = re.sub(r"(?<!\S)@\S+", "", text)
 
     # take out the hashtag symbol but keep the word
     text = text.replace("#", "")
@@ -35,15 +34,16 @@ def preprocess_tweet(tweet):
     return text.strip()
 
 
-# Jaccard distance between two sets of words
+# compare how many words the tweets share
 def jaccard_distance(a, b):
     union = a | b
     if not union:
+        # two empty word sets have no differences
         return 0.0
     return 1 - len(a & b) / len(union)
 
 
-# Cache squared distances so the five runs can reuse them.
+# compute each pair once and reuse the distances for every value of k
 def build_distances(tweets):
     n = len(tweets)
     distances = [array('d', [0.0]) * n for _ in range(n)]
@@ -57,6 +57,7 @@ def build_distances(tweets):
 
 def assign_clusters(distances, centroids):
     clusters = [[] for _ in centroids]
+    # keep each center in its own cluster even when two centers tie
     owners = {tweet: c for c, tweet in enumerate(centroids)}
     for i, row in enumerate(distances):
         if i in owners:
@@ -68,12 +69,14 @@ def assign_clusters(distances, centroids):
 
 
 def kmeans(distances, k, seed=42, max_iterations=100):
+    # use a fixed seed so the starting tweets can be picked again
     centroids = random.Random(seed).sample(range(len(distances)), k)
     for iteration in range(1, max_iterations + 1):
         clusters = assign_clusters(distances, centroids)
         new_centroids = []
         for c, cluster in enumerate(clusters):
-            # choose the tweet minimizing the cluster's squared error
+            # try each tweet as center and keep the one with the lowest error
+            # start with current center so ties do not cause it to move
             best = centroids[c]
             best_cost = sum(distances[best][j] for j in cluster)
             for candidate in cluster:
@@ -84,6 +87,7 @@ def kmeans(distances, k, seed=42, max_iterations=100):
         if new_centroids == centroids:
             return clusters, centroids, iteration, True
         centroids = new_centroids
+    # if we hit limit, use last set of centers for the final assignment
     return assign_clusters(distances, centroids), centroids, max_iterations, False
 
 
@@ -109,6 +113,7 @@ def main():
     for tweet in cleaned_tweets[:5]:
         print(tweet)
 
+    # jaccard distance only depends on which words appear, so repeated words only count once
     word_sets = [set(tweet.split()) for tweet in cleaned_tweets]
     distances = build_distances(word_sets)
     for k in [5, 10, 15, 20, 25]:

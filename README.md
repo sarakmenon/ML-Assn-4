@@ -1,47 +1,30 @@
-# CS 4375 Assignment 4 - Part II, Steps 1 and 2
+# CS 4375 Assignment 4, Part II
 
-This part of the project loads the tweet dataset and cleans the tweets before they are used for clustering. So far, steps 1 and 2 are complete. Jaccard distance, k-means clustering, and the results for different values of k are still to be added.
+**sxm220267 - Kunju Menon + ise220000 - Isioma Emordi**
+
+This program clusters tweets from the CNN Health file in the UCI Health News in Twitter dataset. It runs the clustering for K = 5, 10, 15, 20, and 25.
 
 ## Files
 
-- `main.py`: loads the dataset, cleans each tweet, and prints a preview.
-- `cnnhealth.txt`: the selected data file from the UCI Health News in Twitter dataset. Each line contains a tweet id, timestamp, and tweet text separated by `|`.
+- `main.py` loads and preprocesses the tweets, clusters them, and prints the results.
+- `cnnhealth.txt` contains one tweet per line, with the tweet ID, timestamp, and text separated by `|`.
 
-## Requirements
+## Requirements and usage
 
-The code uses Python 3 and the built-in `re` library for regular expressions. No extra packages need to be installed, and there is no compilation step.
+Use Python 3. The program uses the standard-library modules `re`, `random`, `array`, and `pathlib`. No package installation or compilation is required.
 
-## How to run
-
-Keep `main.py` and `cnnhealth.txt` in the same folder. Open a terminal in that folder and run:
+Keep `main.py` and `cnnhealth.txt` in the same folder. Open a terminal in that folder and run the following command.
 
 ```bash
 python main.py
 ```
 
-## Step 1: Load the dataset
+## How it works
 
-I chose `cnnhealth.txt` for this part of the assignment. The `load_tweets()` function opens the file using UTF-8 encoding and reads the lines into a list, with one tweet record per item.
+1. Read the dataset as UTF-8 and skip records missing the expected field separators. Remove the ID and timestamp, strip mentions and links, remove hashtag symbols while retaining the hashtag words, and lowercase the text.
+2. Split each cleaned tweet on whitespace and convert it to a set of words. Compute and cache squared Jaccard distances between tweets for reuse across all five runs.
+3. For each K, randomly select K distinct tweet records as initial centers using seed 42. Assign tweets to their nearest center, then choose the tweet in each cluster that minimizes the sum of squared Jaccard distances to its members. Repeat until the centers stop changing or the run reaches 100 iterations.
 
-## Step 2: Clean the tweets
+## Output
 
-The `preprocess_tweet()` function applies the required cleaning steps:
-
-1. Split each record at the first two `|` separators and keep only the tweet text, removing the id and timestamp.
-2. Remove mentions that start with `@`.
-3. Remove `#` symbols while keeping the hashtag words.
-4. Remove links starting with `http://`, `https://`, or `www.`.
-5. Convert the text to lowercase and remove whitespace from the beginning and end.
-
-Records that do not have all three fields are skipped. The cleaned tweets are kept in a list in memory; the program does not save a separate output file.
-
-## Current output
-
-The program prints the number of input tweets, the number of cleaned tweets, and the first five cleaned tweets so the preprocessing can be checked. Running it with the included dataset gives:
-
-```text
-Total tweets: 4061
-Cleaned tweets: 4061
-```
-
-All 4,061 records had the expected three-field format and were included in the cleaned list. These cleaned strings are ready for the next part of the project, where they will need to be converted into word sets for Jaccard distance and clustering.
+The program prints the input and cleaned tweet counts and previews the first five cleaned tweets. With the included dataset, both counts are 4,061. For each K, it prints the sum of squared errors (SSE), the iteration count, whether the run converged, and the number of tweets in each cluster. SSE is the sum of squared Jaccard distances from each tweet to its assigned center.
